@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スキャンデータ送信フォーム</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; background-color: #f4f7f6; }
+        .container { width: 100%; max-width: 450px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        #reader { width: 100%; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        button { flex: 1; padding: 12px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; transition: 0.3s; }
+        #start-btn { background: #007bff; color: white; }
+        #send-btn { background: #28a745; color: white; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>データ登録フォーム</h2>
+
+    <div class="form-group">
+        <label>ユーザー名</label>
+        <input type="text" id="username" placeholder="名前を入力してください">
+    </div>
+
+    <div id="reader"></div>
+
+    <div class="form-group">
+        <label>スキャン結果</label>
+        <input type="text" id="result-field" readonly placeholder="カメラで読み取ってください">
+    </div>
+
+    <div class="btn-group">
+        <button id="start-btn">カメラ起動</button>
+        <button id="send-btn" disabled>スプレッドシートへ送信</button>
+    </div>
+</div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwMLTx7TWT-nSe4LN4k9A08bu6XNphkguRyaya8V1kjRh-hwoQK8oQ0qEmTs26G9FtZ/exec";
+    
+    const html5QrCode = new Html5Qrcode("reader");
+    const usernameInput = document.getElementById('username');
+    const resultField = document.getElementById('result-field');
+    const startBtn = document.getElementById('start-btn');
+    const sendBtn = document.getElementById('send-btn');
+
+    // スキャン成功時の処理
+    const onScanSuccess = (decodedText) => {
+        resultField.value = decodedText;
+        sendBtn.disabled = false; // 送信ボタンを有効化
+        alert("スキャン完了！");
+        html5QrCode.stop(); // 一旦停止
+    };
+
+    // カメラ起動ボタン
+    startBtn.addEventListener('click', () => {
+        html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 100, qrbox: 250 },
+            onScanSuccess
+        ).catch(err => alert("カメラエラー: " + err));
+    });
+
+    // 送信ボタンの処理
+    sendBtn.addEventListener('click', () => {
+        const data = {
+            username: usernameInput.value,
+            code: resultField.value
+        };
+
+        if (!data.username) {
+            alert("ユーザー名を入力してください");
+            return;
+        }
+
+        sendBtn.innerText = "送信中...";
+        sendBtn.disabled = true;
+
+        // GASへデータを送信
+        fetch(GAS_URL, {
+            method: "POST",
+            mode: "no-cors", // GASの仕様上、レスポンス取得にはこれが必要な場合が多い
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        }).then(() => {
+            alert("送信完了しました！");
+            sendBtn.innerText = "送信済み";
+            resultField.value = ""; // 入力をクリア
+        }).catch(err => {
+            console.error(err);
+            alert("送信に失敗しました");
+            sendBtn.disabled = false;
+            sendBtn.innerText = "スプレッドシートへ送信";
+        });
+    });
+</script>
+
+</body>
+</html>
